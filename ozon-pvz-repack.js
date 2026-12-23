@@ -5,8 +5,8 @@
 // @version      1.0.0
 // @description  Автоматизация переупаковки OZON_PVZ
 // @match        https://turbo-pvz.ozon.ru/*
-// @updateURL
-// @downloadURL 
+// @updateURL	 https://github.com/gerawolin-cmd/QR--OZON/blob/main/ozon-pvz-repack.js
+// @downloadURL  https://github.com/gerawolin-cmd/QR--OZON/blob/main/ozon-pvz-repack.js
 // @grant        none
 // ==/UserScript==
 
