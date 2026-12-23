@@ -10,7 +10,7 @@
 
 <br>
 
-<a href="https://www.tampermonkey.net/">
+<a href="https://chromewebstore.google.com/detail/dhdgffkkebhmkfjojejmpbldmpobfkfo?utm_source=item-share-cb">
   <img src="https://img.shields.io/badge/УСТАНОВИТЬ-Tampermonkey-00485B?style=for-the-badge&logo=tampermonkey&logoColor=white" alt="Tampermonkey">
 </a>
 <a href="https://github.com/gerawolin-cmd/Script-OZON-repack">
