@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         REPACK
 // @namespace    ozon-pvz-repack
-// @version      1.1.0
+// @version      1.2.0
 // @author       Workggwsllll
 // @description  Автоматизация переупаковки OZON_PVZ
 // @homepageURL  https://github.com/gerawolin-cmd/QR--OZON
