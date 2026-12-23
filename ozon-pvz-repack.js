@@ -1,8 +1,7 @@
-
 // ==UserScript==
 // @name         REPACK
 // @namespace    ozon-pvz-repack
-// @version      1.3.0
+// @version      1.5.0
 // @author       Workggwsllll
 // @description  Автоматизация переупаковки OZON_PVZ
 // @homepageURL  https://github.com/gerawolin-cmd/QR--OZON
@@ -15,26 +14,33 @@
 (function () {
     'use strict';
 
-    const VERSION = '1.3.0';
+    const VERSION = '1.5.0';
 
     const ACTIONS = {
-        'OZONS': 'Сейф-пакет S',
-        'OZONM': 'Сейф-пакет M',
-        'OZONXL': 'Сейф-пакет XL',
-        'OZONNO': 'Упаковки Ozon нет в наличии',
-        'OZONBIG': 'Товар слишком большой'
+        '**PACK-S': 'Сейф-пакет S',
+        '**PACK-M': 'Сейф-пакет M',
+        '**PACK-XL': 'Сейф-пакет XL',
+        '**PACK-NONE': 'Упаковки Ozon нет в наличии',
+        '**PACK-BIG': 'Товар слишком большой'
     };
 
     const CODES = Object.keys(ACTIONS);
 
-    let buffer = '';
+    let buffer = '';   // латиница по физическим клавишам, для сравнения с кодами
+    let raw = '';      // то, что реально напечатано, для возврата в поле
     let lastTime = 0;
     let originalTarget = null;
     let timer = null;
+    let lastKey = 0;   // время предыдущего символа
 
     console.log(`[REPACK ${VERSION}] Скрипт запущен`);
 
-    // Проверяем, открыто ли окно переупаковки
+    // Буква по физической клавише: не зависит от раскладки
+    function keyChar(e) {
+        const match = /^Key([A-Z])$/.exec(e.code);
+        return match ? match[1] : e.key.toUpperCase();
+    }
+
     function isPackingWindowOpen() {
         const text = document.body?.innerText || '';
 
@@ -43,12 +49,10 @@
         );
     }
 
-    // Проверяем, может ли строка быть началом специального кода
     function isPossibleCode(value) {
         return CODES.some(code => code.startsWith(value));
     }
 
-    // Проверяем, что элемент принимает текст
     function isEditable(element) {
         if (!element) return false;
 
@@ -66,11 +70,9 @@
     function restoreBuffer() {
         if (!buffer) return;
 
-        const value = buffer;
-        buffer = '';
-
+        const value = raw;
         const target = originalTarget;
-        originalTarget = null;
+        resetBuffer();
 
         if (!target || !target.isConnected) {
             console.warn('[REPACK] Не удалось восстановить ввод:', value);
@@ -104,10 +106,13 @@
                 bubbles: true
             }));
 
-            target.setSelectionRange(
-                start + value.length,
-                start + value.length
-            );
+            // У некоторых типов полей позицию курсора задать нельзя
+            if (target.selectionStart !== null) {
+                target.setSelectionRange(
+                    start + value.length,
+                    start + value.length
+                );
+            }
 
         } else if (target.isContentEditable) {
             target.focus();
@@ -117,25 +122,34 @@
         console.log('[REPACK] Обычный ввод восстановлен:', value);
     }
 
-    // Сбрасываем таймер буфера
     function resetTimer() {
         clearTimeout(timer);
-
-        timer = setTimeout(() => {
-            restoreBuffer();
-            lastTime = 0;
-        }, 700);
+        timer = setTimeout(restoreBuffer, 700);
     }
 
-    // Очищаем состояние
     function resetBuffer() {
         clearTimeout(timer);
         buffer = '';
+        raw = '';
         lastTime = 0;
         originalTarget = null;
     }
 
-    // Выбор нужного варианта упаковки
+    // Заметное для сотрудника сообщение об ошибке
+    function showError(message) {
+        console.error('[REPACK]', message);
+
+        const box = document.createElement('div');
+        box.textContent = 'REPACK: ' + message;
+        box.style.cssText =
+            'position:fixed;top:16px;left:50%;transform:translateX(-50%);' +
+            'z-index:2147483647;background:#c62828;color:#fff;' +
+            'padding:12px 20px;border-radius:8px;font-size:18px';
+
+        document.body.appendChild(box);
+        setTimeout(() => box.remove(), 4000);
+    }
+
     function chooseOption(action) {
         const labels = [...document.querySelectorAll('label')];
 
@@ -146,7 +160,7 @@
         });
 
         if (!target) {
-            console.error('[REPACK] Пункт не найден:', action);
+            showError('Пункт не найден: ' + action);
             return;
         }
 
@@ -155,7 +169,7 @@
         );
 
         if (!radio) {
-            console.error('[REPACK] Radio не найден:', action);
+            showError('Не удалось выбрать: ' + action);
             return;
         }
 
@@ -164,7 +178,6 @@
             return;
         }
 
-        // Используем штатное событие выбора
         target.click();
 
         setTimeout(() => {
@@ -181,29 +194,27 @@
     window.addEventListener('keydown', function (e) {
 
         if (!isPackingWindowOpen()) {
-            if (buffer) restoreBuffer();
-            resetBuffer();
+            restoreBuffer();
             return;
         }
 
-        // Игнорируем служебные комбинации
         if (e.ctrlKey || e.altKey || e.metaKey) {
-            if (buffer) restoreBuffer();
-            resetBuffer();
+            restoreBuffer();
             return;
         }
 
         const now = performance.now();
 
-        // Если между символами большая пауза,
-        // возвращаем накопленный обычный ввод
         if (buffer && now - lastTime > 700) {
             restoreBuffer();
         }
 
         lastTime = now;
 
-        // Обработка Enter
+        // Перехватываем только начало скана, а не середину чужого кода
+        const scanStart = now - lastKey > 100;
+        if (e.key.length === 1) lastKey = now;
+
         if (e.key === 'Enter') {
 
             if (ACTIONS[buffer]) {
@@ -221,23 +232,20 @@
                     chooseOption(ACTIONS[code]);
                 }, 100);
 
-            } else if (buffer) {
-                // Неизвестный или обычный штрихкод
+            } else {
                 restoreBuffer();
             }
 
             return;
         }
 
-        // Обрабатываем только одиночные символы
         if (e.key.length !== 1) {
             return;
         }
 
-        const next = buffer + e.key.toUpperCase();
+        const next = buffer + keyChar(e);
 
-        // Символ может быть частью специального кода
-        if (isPossibleCode(next)) {
+        if ((buffer || scanStart) && isPossibleCode(next)) {
 
             if (!buffer) {
                 originalTarget = isEditable(e.target)
@@ -246,8 +254,8 @@
             }
 
             buffer = next;
+            raw += e.key;
 
-            // Не даём символам попасть в Ozon
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
@@ -256,12 +264,7 @@
             return;
         }
 
-        // Это не специальный код.
-        // Возвращаем ранее перехваченные символы,
-        // текущий символ пропускаем штатно.
-        if (buffer) {
-            restoreBuffer();
-        }
+        restoreBuffer();
 
     }, true);
 
