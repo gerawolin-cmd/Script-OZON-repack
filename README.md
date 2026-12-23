@@ -1,7 +1,7 @@
 
 <div align="center">
 
-# 📦 Ozon PVZ Script
+# 📦 Script-OZON-repack
 
 ### Умная автоматизация переупаковки товаров Ozon
 
