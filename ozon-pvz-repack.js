@@ -2,13 +2,14 @@
 // ==UserScript==
 // @name         Переупаковка OZON_PVZ
 // @namespace    ozon-pvz-repack
-// @version      1.0.0
+// @version      1.1.0
 // @description  Автоматизация переупаковки OZON_PVZ
 // @match        https://turbo-pvz.ozon.ru/*
 // @updateURL	 https://github.com/gerawolin-cmd/QR--OZON/blob/main/ozon-pvz-repack.js
 // @downloadURL  https://github.com/gerawolin-cmd/QR--OZON/blob/main/ozon-pvz-repack.js
 // @grant        none
 // ==/UserScript==
+
 
 (function () {
     'use strict';
@@ -21,135 +22,125 @@
         'OZONBIG': 'Товар слишком большой'
     };
 
-    let buffer = '';
-    let scanning = false;
-    let lastTime = 0;
-    let scanId = 0;
+    const CODES = Object.keys(ACTIONS);
 
-    console.log('[OZON V5] Скрипт запущен');
+    let buffer = '';
+    let lastTime = 0;
+
+    console.log('[OZON V6] Скрипт запущен');
+
+    function isPackingWindowOpen() {
+        const text = document.body.innerText || '';
+
+        return CODES.some(code => {
+            return text.includes(ACTIONS[code]);
+        });
+    }
+
+    function isPossibleCode(value) {
+        return CODES.some(code => code.startsWith(value));
+    }
+
+    function clearSpecialCode(code) {
+        const inputs = [...document.querySelectorAll('input')];
+
+        inputs.forEach(input => {
+            if (input.value.trim().toUpperCase() === code) {
+                const setter = Object.getOwnPropertyDescriptor(
+                    HTMLInputElement.prototype,
+                    'value'
+                ).set;
+
+                setter.call(input, '');
+
+                input.dispatchEvent(new Event('input', {
+                    bubbles: true
+                }));
+            }
+        });
+    }
 
     window.addEventListener('keydown', function (e) {
 
-        const now = performance.now();
+        if (!isPackingWindowOpen()) {
+            buffer = '';
+            return;
+        }
 
-        // Игнорируем служебные клавиши сканера
         if (e.key === 'Shift' || e.key === 'Control') {
             return;
         }
 
-        // Сброс незавершённого сканирования
+        const now = performance.now();
+
         if (now - lastTime > 500) {
             buffer = '';
-            scanning = false;
         }
 
         lastTime = now;
 
-        // Начало специального кода
-        if (!scanning) {
-
-            if (e.key.toUpperCase() !== 'O') {
-                return;
-            }
-
-            scanning = true;
-            buffer = 'O';
-
-            e.preventDefault();
-            e.stopImmediatePropagation();
-
-            return;
-        }
-
-        // Перехватываем оставшуюся часть кода
-        e.preventDefault();
-        e.stopImmediatePropagation();
-
-        // Конец сканирования
         if (e.key === 'Enter') {
 
-            const code = buffer.toUpperCase();
+            const code = buffer;
 
             buffer = '';
-            scanning = false;
 
             if (ACTIONS[code]) {
-                runAction(code);
-            } else {
-                console.log('[OZON V5] Неизвестный код:', code);
+                e.preventDefault();
+                e.stopImmediatePropagation();
+
+                clearSpecialCode(code);
+
+                console.log('[OZON V6] Код:', code);
+
+                setTimeout(() => {
+                    chooseOption(ACTIONS[code]);
+                }, 100);
             }
 
             return;
         }
 
-        if (e.key.length === 1) {
-            buffer += e.key.toUpperCase();
+        if (e.key.length !== 1) {
+            return;
+        }
+
+        const next = buffer + e.key.toUpperCase();
+
+        if (isPossibleCode(next)) {
+            buffer = next;
+        } else {
+            buffer = '';
         }
 
     }, true);
 
+    function chooseOption(action) {
 
-    // ВЫБОР УПАКОВКИ
-    function runAction(code) {
+        const labels = [...document.querySelectorAll('label')];
 
-        const action = ACTIONS[code];
-        const currentId = ++scanId;
+        const target = labels.find(label => {
+            return (label.innerText || '')
+                .replace(/\s+/g, ' ')
+                .trim() === action;
+        });
 
-        console.log('[OZON V5] Сканирован код:', code);
-        console.log('[OZON V5] Новый выбор:', action);
-
-        let attempts = 0;
-
-        function findOption() {
-
-            if (currentId !== scanId) return;
-
-            const labels = [
-                ...document.querySelectorAll('label')
-            ];
-
-            const target = labels.find(label => {
-
-                const text = (label.innerText || '')
-                    .replace(/\s+/g, ' ')
-                    .trim();
-
-                return text === action;
-            });
-
-            if (target) {
-
-                const radio = target.querySelector(
-                    'input[type="radio"]'
-                );
-
-                if (radio) {
-                    radio.click();
-                } else {
-                    target.click();
-                }
-
-                console.log(
-                    '[OZON V5] Команда выбора отправлена:',
-                    action
-                );
-
-                return;
-            }
-
-            attempts++;
-
-            if (attempts < 15) {
-                setTimeout(findOption, 150);
-            } else {
-                console.error(
-                    '[OZON V5] Не найден пункт:',
-                    action
-                );
-            }
+        if (!target) {
+            console.error('[OZON V6] Пункт не найден:', action);
+            return;
         }
 
-        setTimeout(findOption, 100);
+        const radio = target.querySelector(
+            'input[type="radio"]'
+        );
+
+        if (radio) {
+            radio.click();
+        } else {
+            target.click();
+        }
+
+        console.log('[OZON V6] Выбор отправлен:', action);
     }
 
 })();
