@@ -3,10 +3,12 @@
 // @name         REPACK
 // @namespace    ozon-pvz-repack
 // @version      1.1.0
+// @author       Workggwsllll
 // @description  Автоматизация переупаковки OZON_PVZ
-// @match        https://turbo-pvz.ozon.ru/*
+// @homepageURL  https://github.com/gerawolin-cmd/QR--OZON
 // @updateURL	 https://raw.githubusercontent.com/gerawolin-cmd/QR--OZON/main/ozon-pvz-repack.js
 // @downloadURL  https://raw.githubusercontent.com/gerawolin-cmd/QR--OZON/main/ozon-pvz-repack.js
+// @match        https://turbo-pvz.ozon.ru/*
 // @grant        none
 // ==/UserScript==
 
