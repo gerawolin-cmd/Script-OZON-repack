@@ -20,7 +20,7 @@
 <br><br>
 
 ![Version](https://img.shields.io/badge/version-1.5.0-blue)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20EMACOS-blue)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-blue)
 ![Browser](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-green)
 
 </div>
