@@ -29,7 +29,7 @@
     let buffer = '';
     let lastTime = 0;
 
-    console.log('[OZON V6] Скрипт запущен');
+    console.log('[ozon-pvz-repack 1.2.0] Скрипт запущен');
 
     function isPackingWindowOpen() {
         const text = document.body.innerText || '';
