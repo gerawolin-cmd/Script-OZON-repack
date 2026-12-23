@@ -1,6 +1,6 @@
 
 // ==UserScript==
-// @name         Переупаковка OZON_PVZ
+// @name         REPACK
 // @namespace    ozon-pvz-repack
 // @version      1.1.0
 // @description  Автоматизация переупаковки OZON_PVZ
