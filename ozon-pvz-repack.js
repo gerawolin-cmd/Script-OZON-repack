@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         REPACK
 // @namespace    ozon-pvz-repack
-// @version      2.0.0
+// @version      2.1.0
 // @author       Workggwsllll
 // @description  Автоматизация переупаковки OZON_PVZ
 // @homepageURL  https://github.com/gerawolin-cmd/QR--OZON
@@ -14,7 +14,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '2.0.0';
+    const VERSION = '2.1.0';
 
     const ACTIONS = {
         '**PACK-S': 'Сейф-пакет S',
@@ -145,19 +145,33 @@
         originalTarget = null;
     }
 
-    // Заметное для сотрудника сообщение об ошибке
+    let toast = null;
+    let toastTimer = null;
+
+    // Крупное сообщение для сотрудника; новое заменяет предыдущее
+    function showMessage(text, color) {
+        clearTimeout(toastTimer);
+        toast?.remove();
+
+        toast = document.createElement('div');
+        toast.textContent = text;
+        toast.style.cssText =
+        'position:fixed;top:16px;left:50%;transform:translateX(-50%);' +
+        'z-index:2147483647;color:#fff;pointer-events:none;' +
+        'width:max-content;min-width:190px;min-height:40px;box-sizing:border-box;' +
+        'display:flex;align-items:center;justify-content:center;' +
+        'padding:9px 16px;border-radius:7px;font-size:15px;' +
+        'line-height:1.2;text-align:center;white-space:nowrap;' +
+        'font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.2);' +
+        'background:' + color;
+
+        document.body.appendChild(toast);
+        toastTimer = setTimeout(() => toast.remove(), 1500);
+    }
+
     function showError(message) {
         console.error('[REPACK]', message);
-
-        const box = document.createElement('div');
-        box.textContent = 'REPACK: ' + message;
-        box.style.cssText =
-            'position:fixed;top:16px;left:50%;transform:translateX(-50%);' +
-            'z-index:2147483647;background:#c62828;color:#fff;' +
-            'padding:12px 20px;border-radius:8px;font-size:18px';
-
-        document.body.appendChild(box);
-        setTimeout(() => box.remove(), 4000);
+        showMessage('⚠ ' + message, '#c62828');
     }
 
     function chooseOption(action) {
@@ -184,19 +198,18 @@
         }
 
         if (radio.checked) {
-            console.log('[REPACK] Уже выбран:', action);
+            showMessage('Уже выбрано: ' + action, '#005bff');
             return;
         }
 
         target.click();
 
         setTimeout(() => {
-            console.log(
-                radio.checked
-                    ? '[REPACK] Выбор подтверждён:'
-                    : '[REPACK] Внимание: выбор не подтверждён:',
-                action
-            );
+            if (radio.checked) {
+                showMessage('✓ Выбрали: ' + action, '#005bff');
+            } else {
+                showError('Проверьте выбор: ' + action);
+            }
         }, 150);
     }
 
@@ -237,7 +250,7 @@
         return { input, buttons };
     }
 
-    function changeBag([size, direction]) {
+    function changeBag([size, direction], silent = false) {
         const bag = findBag(size);
         if (!bag) return;
 
@@ -256,23 +269,44 @@
         setTimeout(() => {
             if (input.value === before) {
                 showError('Пакет ' + size + ': количество не изменилось');
+            } else if (!silent) {
+                showMessage(
+                    (direction === 0 ? '+ Добавили' : '− Удалили') +
+                    ' пакет ' + size + ' (всего ' + input.value + ')',
+                    direction === 0 ? '#1e8e3e' : '#c62828'
+                );
             }
         }, 300);
     }
 
     async function clearBags() {
+        let removed = 0;
+        let failed = false;
+
         for (const size of ['M', 'L']) {
             // Жмём «−», пока не станет 0 (не больше 30 раз)
             for (let i = 0; i < 30; i++) {
                 const bag = findBag(size);
+                if (!bag) failed = true;
                 if (!bag || !(Number(bag.input.value) > 0)) break;
 
                 const before = bag.input.value;
-                changeBag([size, 1]);
+                changeBag([size, 1], true);
                 await new Promise(resolve => setTimeout(resolve, 350));
 
-                if (bag.input.value === before) break;
+                if (bag.input.value === before) {
+                    failed = true;
+                    break;
+                }
+                removed++;
             }
+        }
+
+        if (!failed) {
+            showMessage(
+                removed ? '− Удалили все пакеты' : 'Пакеты не выбраны',
+                '#c62828'
+            );
         }
     }
 
