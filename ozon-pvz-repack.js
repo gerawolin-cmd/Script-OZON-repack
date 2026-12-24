@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         REPACK
 // @namespace    ozon-pvz-repack
-// @version      1.5.0
+// @version      2.0.0
 // @author       Workggwsllll
 // @description  Автоматизация переупаковки OZON_PVZ
 // @homepageURL  https://github.com/gerawolin-cmd/QR--OZON
@@ -14,7 +14,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '1.5.0';
+    const VERSION = '1.7.0';
 
     const ACTIONS = {
         '**PACK-S': 'Сейф-пакет S',
@@ -24,7 +24,17 @@
         '**PACK-BIG': 'Товар слишком большой'
     };
 
-    const CODES = Object.keys(ACTIONS);
+    // Пакеты на экране выдачи: размер и направление (0 = «+», 1 = «−»)
+    const BAGS = {
+        '**BAG-M': ['M', 0],
+        '**BAG-L': ['L', 0],
+        '**DEL-M': ['M', 1],
+        '**DEL-L': ['L', 1]
+    };
+
+    const CLEAR_ALL = '**DEL-ALL';   // убрать все пакеты M и L
+
+    const CODES = [...Object.keys(ACTIONS), ...Object.keys(BAGS), CLEAR_ALL];
 
     let buffer = '';   // латиница по физическим клавишам, для сравнения с кодами
     let raw = '';      // то, что реально напечатано, для возврата в поле
@@ -46,7 +56,7 @@
 
         return Object.values(ACTIONS).some(action =>
             text.includes(action)
-        );
+        ) || /Пакет\s+[ML]\s*[•·∙]?\s*доступно/.test(text);
     }
 
     function isPossibleCode(value) {
@@ -190,6 +200,82 @@
         }, 150);
     }
 
+    function findBag(size) {
+        const title = new RegExp('^Пакет\\s+' + size + '\\s*[•·∙]?\\s*доступно');
+        const matches = [...document.querySelectorAll('body *')].filter(el =>
+            title.test((el.textContent || '').trim())
+        );
+        // Берём самый вложенный элемент с этим названием
+        let box = matches.find(el => !matches.some(x => x !== el && el.contains(x)));
+
+        // Поднимаемся до блока с одним полем и двумя кнопками
+        while (box && !(box.querySelectorAll('input').length === 1 &&
+                        box.querySelectorAll('button').length >= 2)) {
+            box = box.parentElement;
+        }
+
+        if (!box) {
+            showError('Не найдены кнопки для пакета ' + size);
+            return null;
+        }
+
+        const input = box.querySelector('input');
+        // «+» и «−» стоят в самой правой колонке; крестик очистки левее
+        const all = [...box.querySelectorAll('button')];
+        const edge = Math.max(...all.map(x => x.getBoundingClientRect().right));
+        const buttons = all
+            .filter(x => edge - x.getBoundingClientRect().right < 8)
+            .sort((a, b) =>
+                a.getBoundingClientRect().top - b.getBoundingClientRect().top
+            );
+
+        if (buttons.length !== 2) {
+            showError('Не найдены кнопки для пакета ' + size);
+            return null;
+        }
+
+        return { input, buttons };
+    }
+
+    function changeBag([size, direction]) {
+        const bag = findBag(size);
+        if (!bag) return;
+
+        const { input, buttons } = bag;
+        const button = buttons[direction];
+
+        if (button.disabled) {
+            showError('Пакет ' + size + ': изменить количество нельзя');
+            return;
+        }
+
+        const before = input.value;
+        button.click();
+        document.activeElement?.blur(); // снимаем выделение с поля
+
+        setTimeout(() => {
+            if (input.value === before) {
+                showError('Пакет ' + size + ': количество не изменилось');
+            }
+        }, 300);
+    }
+
+    async function clearBags() {
+        for (const size of ['M', 'L']) {
+            // Жмём «−», пока не станет 0 (не больше 30 раз)
+            for (let i = 0; i < 30; i++) {
+                const bag = findBag(size);
+                if (!bag || !(Number(bag.input.value) > 0)) break;
+
+                const before = bag.input.value;
+                changeBag([size, 1]);
+                await new Promise(resolve => setTimeout(resolve, 350));
+
+                if (bag.input.value === before) break;
+            }
+        }
+    }
+
     // Основной обработчик сканера
     window.addEventListener('keydown', function (e) {
 
@@ -217,7 +303,7 @@
 
         if (e.key === 'Enter') {
 
-            if (ACTIONS[buffer]) {
+            if (ACTIONS[buffer] || BAGS[buffer] || buffer === CLEAR_ALL) {
                 const code = buffer;
 
                 e.preventDefault();
@@ -229,7 +315,13 @@
                 console.log('[REPACK] Распознан код:', code);
 
                 setTimeout(() => {
-                    chooseOption(ACTIONS[code]);
+                    if (code === CLEAR_ALL) {
+                        clearBags();
+                    } else if (BAGS[code]) {
+                        changeBag(BAGS[code]);
+                    } else {
+                        chooseOption(ACTIONS[code]);
+                    }
                 }, 100);
 
             } else {
