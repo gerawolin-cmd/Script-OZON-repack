@@ -14,7 +14,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '1.7.0';
+    const VERSION = '2.0.0';
 
     const ACTIONS = {
         '**PACK-S': 'Сейф-пакет S',
